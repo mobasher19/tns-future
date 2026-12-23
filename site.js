@@ -9,7 +9,7 @@ const cover=()=>{const e=document.createElement('div');e.className='sheet';docum
 const note={ // remembers a launch while the next page loads
  set(k){try{sessionStorage.setItem('launch',k)}catch{}},
  take(){try{const k=sessionStorage.getItem('launch');sessionStorage.removeItem('launch');return k}catch{}}};
-let draw=()=>{};
+let draw=()=>{},at=scrollY; // at: the scroll position the animations follow, a touch behind the real one
 
 if(mark){
  // the one-page version of this site used #nations and so on
@@ -27,18 +27,18 @@ if(mark){
   a.addEventListener('focus',()=>{if(a.matches(':focus-visible')){if(scrollY>40)scrollTo(0,0);open(a.dataset.k)}});a.addEventListener('blur',()=>open())}
 
  // Scroll: the pieces fly apart while FUTURE grows into the heading
- const flies=$$('.fly',mark).map(e=>[e,...xy(e.dataset.away)]);let from=null;
- draw=()=>{if(!from)return;const p=Math.max(0,scrollY)/(track.offsetHeight-innerHeight+66);
+ const flies=$$('.fly',mark).map((e,i)=>{const b=e.getBBox();return [e,...xy(e.dataset.away),[-8,6,-16,16,-14,18,14,-10,-20][i],b.x+b.width/2,b.y+b.height/2]});let from=null;
+ draw=()=>{if(!from)return;const p=Math.max(0,at)/(track.offsetHeight-innerHeight+66);
   const f=span(p,0,.75),fade=1-span(p,.3,.7),w=span(p,.05,.72),gone=p>.15;
-  for(const [e,x,y] of flies){e.setAttribute('transform',`translate(${x*f} ${y*f})`);e.style.opacity=fade}
+  for(const [e,x,y,a,cx,cy] of flies){const z=1+f*.3;e.setAttribute('transform',`translate(${x*f+cx} ${y*f+cy}) rotate(${a*f}) scale(${z}) translate(${-cx} ${-cy})`);e.style.opacity=fade}
   for(const e of $$('.lab',mark))e.style.opacity=1-span(p,0,.15);
   cue.style.opacity=say.style.opacity=1-span(p,0,.15);say.style.visibility=gone?'hidden':'';mark.style.pointerEvents=gone?'none':'';
   word.style.transform=`translate(${from.x*(1-w)}px,${from.y*(1-w)}px) scale(${Math.pow(from.s,1-w)})`;
-  pre.style.opacity=span(p,.5,.75)};
+  pre.style.opacity=span(p,.5,.75);track.style.setProperty('--halo',fade)};
  const setup=()=>{const live=!calm.matches;root.classList.toggle('live',live);
   const m=mark.getScreenCTM();if(!m)return;mark.style.setProperty('--u',1/m.a);
   word.style.transform='none';from=null;
-  if(!live){for(const e of [pre,cue,say,...$$('.lab',mark)])e.style.opacity='';say.style.visibility=mark.style.pointerEvents='';
+  if(!live){for(const e of [pre,cue,say,...$$('.lab',mark)])e.style.opacity='';say.style.visibility=mark.style.pointerEvents='';track.style.removeProperty('--halo');
    for(const [e] of flies){e.removeAttribute('transform');e.style.opacity=''}return}
   // match the word's letters to the small FUTURE inside the logo
   const a=$('#word0').getBoundingClientRect(),b=word.getBoundingClientRect(),s=a.width/b.width;
@@ -50,14 +50,17 @@ if(mark){
 
  // Launch: a short pull back, then the letter shoots off along the way it points
  let flying=null;
- const reset=()=>{if(!flying)return;for(const a of flying.all)a.cancel();flying.sheet.remove();root.classList.remove('launch');flying=null;open()};
+ const reset=()=>{if(!flying)return;for(const a of flying.all)a.cancel();$$('.ghost',mark).forEach(e=>e.remove());flying.sheet.remove();root.classList.remove('launch');flying=null;open()};
  const launch=async a=>{const k=a.dataset.k,[x,y]=aim[k],all=[],sheet=cover();flying={all,sheet};root.classList.add('launch');
   const run=(e,f,o)=>{const m=e.animate(f,{fill:'forwards',...o});all.push(m);return m.finished.catch(()=>{})};
   for(const b of letters){
    $$('path',b).forEach((e,i)=>b===a?run(e,[{transform:`translate(${-x*44}px,${-y*44}px)`,offset:.28,easing:'cubic-bezier(.6,0,.9,.45)'},{transform:`translate(${x*3400}px,${y*3400}px)`}],{duration:640,delay:i*35,easing:'ease-out'})
     :run(e,[{transform:`translate(${-x*60}px,${-y*60}px)`,opacity:0}],{duration:420,delay:180,easing:'ease-out'}));
    run($('.lab',b),[{opacity:0}],{duration:160})}
-  await run(sheet,[{transform:k==='n'?'translateY(101%)':`translateX(${k==='s'?101:-101}%)`},{transform:'none'}],{duration:380,delay:390,fill:'both',easing:'cubic-bezier(.3,0,.2,1)'});
+  // two faint copies follow the letter
+  [[45,.22],[90,.12]].forEach(([late,o])=>$$('.fly',a).forEach((g,i)=>{const c=g.cloneNode(true);c.classList.add('ghost');c.style.opacity=o;a.prepend(c);
+   run(c.firstElementChild,[{transform:'none'},{transform:`translate(${x*3400}px,${y*3400}px)`}],{duration:470,delay:185+late+i*35,easing:'cubic-bezier(.6,0,.9,.45)'})}));
+  await run(sheet,[{transform:k==='n'?'translateY(101%)':`translateX(${k==='s'?101:-101}%)`},{transform:'none'}],{duration:380,delay:390,fill:'both',easing:'cubic-bezier(.45,0,.15,1)'});
   note.set(k);location.href=a.getAttribute('href');setTimeout(reset,5000)};
  mark.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||calm.matches||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(!flying)launch(a)});
  addEventListener('pageshow',e=>{if(e.persisted){note.take();reset();setup()}});
@@ -87,15 +90,15 @@ if(mark){
  // the launched letter lands on its page
  const k=note.take();
  if(aim[k]&&!calm.matches){const [x,y]=aim[k],s=cover();
-  $('.hero svg')?.animate([{transform:`translate(${-x*70}%,${-y*70}%)`},{transform:'none'}],{duration:560,easing:'cubic-bezier(.15,.8,.25,1)'});
-  s.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}).finished.finally(()=>s.remove())}
+  $('.hero svg')?.animate([{transform:`translate(${-x*70}%,${-y*70}%)`},{transform:'none'}],{duration:800,easing:'cubic-bezier(.16,1,.3,1)'});
+  s.animate([{opacity:1},{opacity:0}],{duration:320,easing:'ease-out',fill:'forwards'}).finished.finally(()=>s.remove())}
 }
 
 // Sections rise into place, one after another. Only what is still below the screen is hidden first.
 if(!calm.matches&&'IntersectionObserver' in window){
  const seen=new IntersectionObserver(list=>{let i=0;for(const {isIntersecting,target:e} of list)if(isIntersecting){
   seen.unobserve(e);e.style.setProperty('--w',i++*.09+'s');e.classList.add('rise');e.classList.remove('wait');
-  setTimeout(()=>{e.classList.remove('rise');e.dispatchEvent(new Event('risen'))},800+i*90)}},{rootMargin:'0px 0px -8%'});
+  setTimeout(()=>{e.classList.remove('rise');e.dispatchEvent(new Event('risen'))},1000+i*90)}},{rootMargin:'0px 0px -8%'});
  for(const e of $$('.band h2,.band .lead,.rows>div,.card,.note,details,.next,.two>div>p,.two .row'))
   if(!e.closest('#contact')&&!e.parentElement.closest('.wait')&&e.getBoundingClientRect().top>innerHeight*.95){e.classList.add('wait');seen.observe(e)}
 }
@@ -104,7 +107,7 @@ if(!calm.matches&&'IntersectionObserver' in window){
 const mouse=matchMedia('(hover:hover) and (pointer:fine)');
 for(const c of $$('.card')){
  c.addEventListener('pointerenter',()=>{if(mouse.matches){c.classList.add('on');if(!calm.matches&&!c.matches('.wait,.rise'))c.classList.add('tilt')}});
- c.addEventListener('pointermove',e=>{if(!mouse.matches)return;const r=c.getBoundingClientRect();
+ c.addEventListener('pointermove',e=>{if(!mouse.matches)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px');
   c.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*7+'deg');c.style.setProperty('--rx',(.5-(e.clientY-r.top)/r.height)*7+'deg')});
  c.addEventListener('pointerleave',()=>{if(mouse.matches)c.classList.remove('on');c.style.removeProperty('--rx');c.style.removeProperty('--ry')});
 }
@@ -114,11 +117,15 @@ else if(!mouse.matches&&'IntersectionObserver' in window){const play=new Interse
 // The end of the page: the scattered pieces find their places
 const end=$('.finale'),bits=$$('.bit').map((e,i)=>{const b=e.getBBox();return [e,...xy(e.dataset.away),[-70,50,-95,80,-60,110,65,-85,120][i],b.x+b.width/2,b.y+b.height/2]});
 const join=()=>{const r=end.getBoundingClientRect();if(!calm.matches&&(r.top>innerHeight||r.bottom<0))return;
- const p=calm.matches?1:(innerHeight-r.top)/r.height,f=1-span(p,.25,.98);
+ const p=calm.matches?1:(innerHeight-r.top+at-scrollY)/r.height,f=1-span(p,.25,.98);
  for(const [e,x,y,a,cx,cy] of bits)e.setAttribute('transform',`translate(${x*f*.62} ${y*f*.42}) rotate(${a*f} ${cx} ${cy})`);
  $('.word',end).style.opacity=span(p,.88,1)};
 
-const move=()=>{root.classList.toggle('scrolled',scrollY>24);draw();join()};
-let tick=0;addEventListener('scroll',()=>{tick||=requestAnimationFrame(()=>{tick=0;move()})},{passive:true});
-addEventListener('resize',move);calm.addEventListener('change',move);move();
+// Mouse wheels move in steps. The animations glide after them, and stop once they have caught up.
+let tick=0,last=0;
+const glide=now=>{const d=scrollY-at,dt=Math.min(50,now-last||16);last=now;
+ at=calm.matches||Math.abs(d)<.5?scrollY:at+d*(1-Math.exp(-dt/80));draw();join();tick=at===scrollY?0:requestAnimationFrame(glide)};
+const move=()=>{root.classList.toggle('scrolled',scrollY>24);if(!tick){last=performance.now();tick=requestAnimationFrame(glide)}};
+const jump=()=>{at=scrollY;draw();join();move()};
+addEventListener('scroll',move,{passive:true});addEventListener('resize',jump);calm.addEventListener('change',jump);jump();
 }

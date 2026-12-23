@@ -1,6 +1,9 @@
 {
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const root=document.documentElement,mark=$('#mark');
+// addresses are clean: /nations.html shows as /nations, /index.html as /
+const plain=location.pathname.match(/^\/([a-z]+)\.html$/);
+if(plain)history.replaceState(null,'',(plain[1]==='index'?'/':'/'+plain[1])+location.search+location.hash);
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 const xy=s=>s.split(',').map(Number);
 const span=(p,a,b)=>{const t=Math.min(1,Math.max(0,(p-a)/(b-a)));return t*t*(3-2*t)};
@@ -14,7 +17,7 @@ let draw=()=>{},at=scrollY; // at: the scroll position the animations follow, a 
 if(mark){
  // the one-page version of this site used #nations and so on
  const old=location.hash.match(/^#(nations|technical|solutions|about)$/);
- if(old)location.replace(old[1]+'.html');
+ if(old)location.replace('/'+old[1]);
 
  const track=$('.track'),word=$('#build b'),pre=$('#build span'),cue=$('.cue'),say=$('.say'),letters=$$('a',mark);
 
@@ -45,7 +48,11 @@ if(mark){
   from={s,x:a.left-b.left,y:a.top+a.height/2-(b.top+b.height*s/2)};draw()};
  setup();addEventListener('resize',setup);calm.addEventListener('change',setup);
  // the animation changes the page's height, so land on Contact again once it is ready
- const land=()=>{if(location.hash==='#contact')$('#contact').scrollIntoView()};
+ if(location.hash==='#contact')history.replaceState(null,'','/contact');
+ const name=()=>{const on=location.pathname==='/contact';document.title=on?'Contact | TNS Future':'TNS Future | We run your project from unclear to finished';
+  for(const a of $$('header nav a'))a.getAttribute('href')===location.pathname?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')};
+ name();addEventListener('popstate',name);
+ const land=()=>{if(location.pathname==='/contact')$('#contact').scrollIntoView()};
  land();document.fonts?.ready.then(()=>{const y=scrollY;setup();if(!y||y===scrollY)land()});
 
  // Launch: a short pull back, then the letter shoots off along the way it points
@@ -66,7 +73,7 @@ if(mark){
  addEventListener('pageshow',e=>{if(e.persisted){note.take();reset();setup()}});
  addEventListener('pageswap',e=>{if(flying)e.viewTransition?.skipTransition()});
 
- for(const a of $$('a[href="#contact"]'))a.addEventListener('click',e=>{e.preventDefault();history.pushState(null,'','#contact');
+ for(const a of $$('a[href="/contact"]'))a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.pathname!=='/contact')history.pushState(null,'','/contact');name();
   $('#contact').scrollIntoView({behavior:calm.matches?'auto':'smooth'});const h=$('#contact h2');h.tabIndex=-1;h.focus({preventScroll:true})});
  // Contact form: sends in the background, and keeps what was typed if it fails
  const form=$('#write'),said=$('#said'),send=$('button',form);form.hidden=false;
